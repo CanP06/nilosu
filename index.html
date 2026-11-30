@@ -53,9 +53,23 @@ function windAt(t){const angle=smoothNoise(t,7.8,23)*Math.PI+Math.sin(t*.17)*.22
 function resize(){vw=innerWidth;vh=innerHeight;dpr=Math.min(devicePixelRatio||1,2);canvas.width=Math.round(vw*dpr);canvas.height=Math.round(vh*dpr);canvas.style.width=vw+"px";canvas.style.height=vh+"px";ctx.setTransform(dpr,0,0,dpr,0,0)}
 addEventListener("resize",resize,{passive:true});resize();
 function rowsFrom(text){let rows=text.replace(/\r/g,"").replace(/\n$/,"").split("\n");while(rows.length&&!rows[0].trim())rows.shift();while(rows.length&&!rows[rows.length-1].trim())rows.pop();let min=Infinity,max=-1;for(const l of rows)for(let c=0;c<l.length;c++)if(l[c]!==" "){min=Math.min(min,c);max=Math.max(max,c)}return rows.map(l=>l.slice(min,max+1).padEnd(max-min+1," "))}
+function hslToRgb(h,s,l){
+ const c=(1-Math.abs(2*l-1))*s,hp=((h%360)+360)%360/60,x=c*(1-Math.abs((hp%2)-1));
+ let r=0,g=0,b=0;
+ if(hp<1){r=c;g=x}else if(hp<2){r=x;g=c}else if(hp<3){g=c;b=x}else if(hp<4){g=x;b=c}else if(hp<5){r=x;b=c}else{r=c;b=x}
+ const m=l-c/2;return[(r+m)*255,(g+m)*255,(b+m)*255]
+}
 function color(rank,x,y,kind){
  if(kind==="peony"){const h=337+x*13+Math.sin(x*8+y*5)*5,s=53+rank*1.2,l=Math.min(86,27+rank*5.25+(1-y)*2);return "hsl("+h+" "+s+"% "+l+"%)"}
- const base=x<.34?326:(x<.68?348:282),h=base+Math.sin(x*10+y*7)*10,s=68+rank*1.9,l=Math.min(87,28+rank*5.2+(1-y)*2.5);return "hsl("+h+" "+s+"% "+l+"%)";
+ // Keep every petal in one soft rose palette, with lightness following ASCII density.
+ const petal=hslToRgb(341+1.5*Math.sin(y*3),.48+rank*.024,Math.min(.82,.25+rank*.055+(1-y)*.02));
+ // Leaves and stems share one stable natural green palette, regardless of horizontal position.
+ const leaf=hslToRgb(130+.8*Math.sin(y*2),.43+rank*.018,Math.min(.70,.20+rank*.05));
+ // An irregular, soft RGB blend follows the lower foliage edge without a purple colour jump.
+ const edge=.675+.022*Math.sin(x*6.2)+.009*Math.sin(x*17.1);
+ const foliage=smooth(edge,edge+.115,y);
+ const rgb=petal.map((v,i)=>Math.round(v*(1-foliage)+leaf[i]*foliage));
+ return "rgb("+rgb.join(",")+")";
 }
 function build(rows,kind){const fs=10,m=document.createElement("canvas").getContext("2d");m.font=fs+'px "DejaVu Sans Mono",Consolas,"Courier New",monospace';const cw=Math.ceil(m.measureText("M").width*100)/100,ch=11.65,cols=Math.max(...rows.map(x=>x.length)),art=document.createElement("canvas");art.width=Math.ceil(cols*cw);art.height=Math.ceil(rows.length*ch);const ac=art.getContext("2d");ac.font=m.font;ac.textBaseline="top";const cells=[];
  for(let r=0;r<rows.length;r++)for(let c=0;c<rows[r].length;c++){const ch0=rows[r][c],rank=rankMap[ch0]||0;if(!rank)continue;const x=c/Math.max(1,cols-1),y=r/Math.max(1,rows.length-1);let ink,delay;
