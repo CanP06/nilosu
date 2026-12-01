@@ -24,6 +24,8 @@ footer{position:absolute;z-index:3;bottom:max(18px,env(safe-area-inset-bottom));
 .actions{display:flex;gap:8px;align-items:center;justify-content:center;pointer-events:auto}
 #soundToggle{border-color:rgba(218,190,245,.20);background:rgba(119,81,161,.12);letter-spacing:.06em}
 #soundToggle[aria-pressed="true"]{color:#f6eaff;border-color:rgba(211,176,255,.48);background:rgba(142,99,193,.24);box-shadow:0 0 20px rgba(157,109,209,.12)}
+audio{display:none}
+#soundToggle[aria-pressed="true"]{color:#f6eaff;border-color:rgba(211,176,255,.48);background:rgba(142,99,193,.24);box-shadow:0 0 20px rgba(157,109,209,.12)}
 .subline{margin:0;color:rgba(243,220,232,.48);font-size:9px;letter-spacing:.20em;text-transform:uppercase}
 #replay{pointer-events:auto;border-color:rgba(255,222,237,.16);background:rgba(255,255,255,.025);padding:9px 14px;opacity:0;visibility:hidden}
 #replay.visible{opacity:1;visibility:visible}
@@ -40,7 +42,8 @@ footer{position:absolute;z-index:3;bottom:max(18px,env(safe-area-inset-bottom));
 <header><p class="brand">Niloş ♡</p><p class="eyebrow">senin için küçük bir hediye bahçesi</p></header>
 <nav aria-label="Çiçek sahneleri"><button id="tab-lily" aria-pressed="true">01 · zambak</button><button id="tab-peony" aria-pressed="false">02 · şakayık</button><button id="tab-daisy" aria-pressed="false">03 · papatya</button><button id="tab-branch" aria-pressed="false">04 · çiçek</button></nav>
 <div class="loading" id="loading"> </div>
-<footer><p class="subline">biraz güzellik, sadece sana</p><div class="actions"><button id="soundToggle" type="button" aria-pressed="false">♫ Müziği aç</button><button id="replay">baştan izle ↻</button></div></footer>
+<footer><p class="subline">biraz güzellik, sadece sana</p><div class="actions"><button id="soundToggle" type="button" aria-pressed="false">♫ Müziği başlat</button><button id="replay">baştan izle ↻</button></div>
+<audio id="flowerMusic" preload="none" playsinline></audio></footer>
 <script>
 "use strict";
 const glyphs=" .:-=+*#%@";
@@ -58,101 +61,78 @@ const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
 const smooth=(a,b,x)=>{const t=clamp((x-a)/(b-a));return t*t*(3-2*t)};
 
 // Original, browser-generated ambient music. No external recordings or libraries.
+// Distinct, licensed recordings selected for the four flower scenes.
+// Music is streamed from the creators' Unminus/SoundCloud MP3 endpoints.
+// Unminus permits free personal and commercial use; attribution is optional.
 const musicTracks=[
- {name:"Zambak",step:2.85,wave:"sine",padWave:"sine",cutoff:1900,volume:.026,pad:.010,echo:.72,melody:[76,null,79,81,null,79,74,null,76,null,72,74,null,72,69,null],chords:[[48,55,60,64],[45,52,57,60],[41,48,53,57],[43,50,55,59]]},
- {name:"Şakayık",step:2.45,wave:"triangle",padWave:"sine",cutoff:1450,volume:.027,pad:.012,echo:.54,melody:[72,null,76,79,null,76,74,null,72,null,67,72,null,76,74,null],chords:[[48,55,60,64],[53,60,65,69],[57,64,69,72],[55,62,67,71]]},
- {name:"Papatya",step:2.05,wave:"sine",padWave:"sine",cutoff:2350,volume:.023,pad:.008,echo:.42,melody:[79,83,null,86,83,null,81,79,76,null,79,83,null,86,88,null],chords:[[55,62,67,71],[50,57,62,66],[52,59,64,67],[48,55,60,64]]},
- {name:"Çiçek",step:2.7,wave:"sine",padWave:"triangle",cutoff:2100,volume:.023,pad:.009,echo:.88,melody:[74,null,81,86,null,83,79,null,86,null,81,78,null,74,79,null],chords:[[50,57,62,66],[45,52,57,61],[47,54,59,62],[43,50,55,59]]}
+ {name:"Autumn Allure",artist:"Wowa",flower:"Zambak",url:"https://feeds.soundcloud.com/stream/827208181-unminus-autumn-allure.mp3",style:"classical · nature · ambient"},
+ {name:"5 Stages Of You",artist:"Kit Wheston",flower:"Şakayık",url:"https://feeds.soundcloud.com/stream/1145820199-unminus-5-stages-of-you-free-lo-fi-music.mp3",style:"lo-fi · piano · mellow"},
+ {name:"They Say",artist:"Pipo & Wowa",flower:"Papatya",url:"https://feeds.soundcloud.com/stream/265850952-unminus-they-say.mp3",style:"acoustic guitar · relaxed"},
+ {name:"Open Minded",artist:"Kit Wheston",flower:"Çiçek",url:"https://feeds.soundcloud.com/stream/1159581277-unminus-open-minded.mp3",style:"ambient · lo-fi · overthinking"}
 ];
-let audioContext=null,masterGain=null,musicBus=null,musicDelay=null,musicFeedback=null,musicTimer=null,musicStep=0,nextMusicTime=0,musicOn=false;
-const midiHz=n=>440*Math.pow(2,(n-69)/12);
-function createAudio(){
- if(audioContext)return;
- const AudioCtor=window.AudioContext||window.webkitAudioContext;
- if(!AudioCtor){soundToggle.textContent="♫ Ses desteklenmiyor";soundToggle.disabled=true;return}
- audioContext=new AudioCtor();
- masterGain=audioContext.createGain();masterGain.gain.value=.0001;masterGain.connect(audioContext.destination);
-}
-function makeDelay(bus,seconds){
- const delay=audioContext.createDelay(2.5),feedback=audioContext.createGain(),wet=audioContext.createGain();
- delay.delayTime.value=seconds;feedback.gain.value=.19;wet.gain.value=.17;
- delay.connect(feedback);feedback.connect(delay);delay.connect(wet);wet.connect(bus);
- return delay;
-}
-function routeVoice(voice,bus,delay){
- voice.connect(bus);
- const send=audioContext.createGain();send.gain.value=.19;voice.connect(send);send.connect(delay);
-}
-function playAmbientNote(bus,delay,frequency,when,duration,volume,track,pan=0){
- const osc=audioContext.createOscillator(),filter=audioContext.createBiquadFilter(),env=audioContext.createGain();
- osc.type=track.wave;osc.frequency.setValueAtTime(frequency,when);
- filter.type="lowpass";filter.frequency.setValueAtTime(track.cutoff,when);filter.Q.value=.35;
- env.gain.setValueAtTime(.0001,when);env.gain.linearRampToValueAtTime(volume,when+.055);
- env.gain.exponentialRampToValueAtTime(.0001,when+duration);
- osc.connect(filter);filter.connect(env);
- let finalNode=env;
- if(audioContext.createStereoPanner){const p=audioContext.createStereoPanner();p.pan.setValueAtTime(pan,when);env.connect(p);finalNode=p}
- routeVoice(finalNode,bus,delay);
- osc.start(when);osc.stop(when+duration+.04);
-}
-function playSoftPad(bus,delay,notes,when,duration,track){
- for(let i=0;i<notes.length;i++){
-  const osc=audioContext.createOscillator(),env=audioContext.createGain(),filter=audioContext.createBiquadFilter();
-  osc.type=track.padWave;osc.frequency.setValueAtTime(midiHz(notes[i]),when);
-  osc.detune.setValueAtTime((i-(notes.length-1)/2)*2.2,when);
-  filter.type="lowpass";filter.frequency.setValueAtTime(track.cutoff*.82,when);
-  env.gain.setValueAtTime(.0001,when);env.gain.linearRampToValueAtTime(track.pad,when+1.25);
-  env.gain.setValueAtTime(track.pad*.78,when+duration*.70);
-  env.gain.exponentialRampToValueAtTime(.0001,when+duration);
-  osc.connect(filter);filter.connect(env);routeVoice(env,bus,delay);
-  osc.start(when);osc.stop(when+duration+.05);
- }
-}
-function scheduleMusicStep(scene,step,time,bus,delay){
- const track=musicTracks[scene],slot=step%track.melody.length,note=track.melody[slot];
- if(step%4===0){
-  const chord=track.chords[Math.floor(step/4)%track.chords.length];
-  playSoftPad(bus,delay,chord,time,track.step*4.25,track);
- }
- if(note!==null&&note!==undefined){
-  const pan=Math.sin(step*.77)*.22;
-  playAmbientNote(bus,delay,midiHz(note),time,track.step*.92,track.volume,track,pan);
-  if(step%4===2)playAmbientNote(bus,delay,midiHz(note-12),time+.04,track.step*1.45,track.volume*.32,track,-pan*.45);
- }
-}
-function startMusicScene(scene){
- if(!musicOn||!audioContext)return;
- if(musicTimer){clearInterval(musicTimer);musicTimer=null}
- const now=audioContext.currentTime;
- if(musicBus){musicBus.gain.cancelScheduledValues(now);musicBus.gain.setValueAtTime(Math.max(.0001,musicBus.gain.value),now);musicBus.gain.linearRampToValueAtTime(.0001,now+1.1)}
- const newBus=audioContext.createGain();newBus.gain.setValueAtTime(.0001,now);newBus.gain.linearRampToValueAtTime(.82,now+1.8);newBus.connect(masterGain);
- musicBus=newBus;musicDelay=makeDelay(newBus,musicTracks[scene].echo);
- musicStep=0;nextMusicTime=now+.18;
- musicTimer=setInterval(()=>{
-  if(!musicOn||!audioContext||audioContext.state!=="running")return;
-  const track=musicTracks[scene],until=audioContext.currentTime+.85;
-  while(nextMusicTime<until){
-   scheduleMusicStep(scene,musicStep,nextMusicTime,musicBus,musicDelay);
-   nextMusicTime+=track.step;musicStep++;
-  }
- },180);
-}
-async function toggleMusic(){
- createAudio();if(!audioContext)return;
- try{if(audioContext.state!=="running")await audioContext.resume()}catch(error){console.warn("Audio could not start",error);return}
- musicOn=!musicOn;
+const flowerMusic=document.getElementById("flowerMusic");
+let musicOn=false,musicScene=-1,musicRequested=false,autoplayBlocked=false,musicFadeTimer=null,musicSource="";
+
+function setMusicButton(){
  soundToggle.setAttribute("aria-pressed",String(musicOn));
- soundToggle.textContent=musicOn?"♫ Müziği kapat":"♫ Müziği aç";
- if(musicOn){
-  const now=audioContext.currentTime;masterGain.gain.cancelScheduledValues(now);masterGain.gain.setValueAtTime(Math.max(.0001,masterGain.gain.value),now);masterGain.gain.linearRampToValueAtTime(.72,now+1.4);
-  startMusicScene(active);
- }else{
-  if(musicTimer){clearInterval(musicTimer);musicTimer=null}
-  const now=audioContext.currentTime;masterGain.gain.cancelScheduledValues(now);masterGain.gain.setValueAtTime(Math.max(.0001,masterGain.gain.value),now);masterGain.gain.linearRampToValueAtTime(.0001,now+1.1);
+ soundToggle.textContent=musicOn?"♫ Müziği kapat":(autoplayBlocked?"♫ Müziği başlat":"♫ Müziği aç");
+ const track=musicTracks[Math.max(0,Math.min(3,musicScene<0?0:musicScene))];
+ soundToggle.title=track.name+" — "+track.artist+" · "+track.style;
+}
+function fadeMusicIn(){
+ if(musicFadeTimer)clearInterval(musicFadeTimer);
+ flowerMusic.volume=0;
+ let volume=0;
+ musicFadeTimer=setInterval(()=>{
+  volume=Math.min(.42,volume+.035);
+  flowerMusic.volume=volume;
+  if(volume>=.42){clearInterval(musicFadeTimer);musicFadeTimer=null}
+ },110);
+}
+function stopMusic(){
+ musicOn=false;musicRequested=false;
+ if(musicFadeTimer){clearInterval(musicFadeTimer);musicFadeTimer=null}
+ const startVolume=flowerMusic.volume;
+ const started=performance.now();
+ const fade=setInterval(()=>{
+  const p=Math.min(1,(performance.now()-started)/420);
+  flowerMusic.volume=Math.max(0,startVolume*(1-p));
+  if(p>=1){clearInterval(fade);flowerMusic.pause();flowerMusic.volume=.42}
+ },35);
+ setMusicButton();
+}
+async function startMusicScene(scene,userGesture=false){
+ const track=musicTracks[scene];
+ if(!track)return;
+ musicRequested=true;
+ if(musicFadeTimer){clearInterval(musicFadeTimer);musicFadeTimer=null}
+ const changed=musicScene!==scene||musicSource!==track.url;
+ musicScene=scene;
+ if(changed){
+  flowerMusic.pause();
+  flowerMusic.src=track.url;
+  flowerMusic.load();
+  musicSource=track.url;
  }
+ flowerMusic.volume=userGesture?0:.42;
+ try{
+  await flowerMusic.play();
+  musicOn=true;autoplayBlocked=false;
+  fadeMusicIn();
+ }catch(error){
+  musicOn=false;autoplayBlocked=true;
+  console.info("Browser blocked audio autoplay; a tap on the music button will start it.",error);
+ }
+ setMusicButton();
+}
+function toggleMusic(){
+ if(musicOn){stopMusic();return}
+ startMusicScene(active,true);
 }
 soundToggle.addEventListener("click",toggleMusic);
 
+// Try audible playback on the first visit. Browsers that block autoplay
+// retain the visible one-tap music control; no mute/autoplay-policy bypass is used.
 function hash(r,c,seed){let x=Math.imul(r+seed,374761393)^Math.imul(c+seed*3,668265263);x=Math.imul(x^(x>>>13),1274126177);return((x^(x>>>16))>>>0)/4294967295}
 function smoothNoise(t,period,seed){const n=Math.floor(t/period),f=(t/period)-n,a=hash(n,seed,seed+17)*2-1,b=hash(n+1,seed,seed+17)*2-1,u=f*f*(3-2*f);return a+(b-a)*u}
 function windAt(t){const angle=smoothNoise(t,7.8,23)*Math.PI+Math.sin(t*.17)*.22;const pulse=.25+.44*(.5+.5*Math.sin(t*.57+Math.sin(t*.19)*1.4))+ .34*Math.pow(Math.max(0,Math.sin(t*.39+1.2)),4);return{x:Math.cos(angle)*pulse+.11*Math.sin(t*1.35+.7),y:Math.sin(angle)*pulse*.42+.055*Math.cos(t*.91+1.4)}}
@@ -327,7 +307,7 @@ function paintBg(t,kind){
  if(kind==="first")drawMilkyWay(t);
  if(kind==="daisy")drawDaisyMotifs(t,windAt(t));
 }
-function choose(i){active=i;start=performance.now();last=0;daisyBursts=[];canvas.style.cursor=i===2?"pointer":"default";tabs.forEach((b,n)=>b.setAttribute("aria-pressed",String(n===i)));if(musicOn)startMusicScene(i);replay.classList.remove("visible");loading.classList.remove("hidden");loading.textContent=" ";if(i===0){canvas.style.display="none";lilyFrame.style.display="block";lilyFrame.src="assets/lily-scene.html?run="+Date.now();return}lilyFrame.style.display="none";canvas.style.display="block";const q=[null,peony,daisy,first][i];resetCache(q)}
+function choose(i,userGesture=false){active=i;start=performance.now();last=0;daisyBursts=[];canvas.style.cursor=i===2?"pointer":"default";tabs.forEach((b,n)=>b.setAttribute("aria-pressed",String(n===i)));if(musicOn||userGesture)startMusicScene(i,userGesture);replay.classList.remove("visible");loading.classList.remove("hidden");loading.textContent=" ";if(i===0){canvas.style.display="none";lilyFrame.style.display="block";lilyFrame.src="assets/lily-scene.html?run="+Date.now();return}lilyFrame.style.display="none";canvas.style.display="block";const q=[null,peony,daisy,first][i];resetCache(q)}
 function tick(now){requestAnimationFrame(tick);if(active===0||now-last<33)return;last=now;const t=(now-start)/1000,q=[null,peony,daisy,first][active],k=["lily","peony","daisy","first"][active],limit=reduced?12:t,wind=windAt(t);while(q.next<q.cells.length&&q.cells[q.next].delay<=limit){drawCell(q,q.cells[q.next]);q.next++}if(q.next>=q.cells.length||t>(k==="daisy"?8.7:(k==="first"?5.2:7.8))){loading.classList.add("hidden");replay.classList.add("visible")}paintBg(t,k);const f=fit(q,k);if(k==="peony")drawAsciiOrnaments(q,f,t,wind);if(q.next){const peonyReveal=k==="peony"?(reduced?1:(.18+.82*smooth(.25,4.6,t))):1;const glow=k==="peony"?15+7*(.5+.5*Math.sin(t*.78)):18;ctx.save();ctx.globalAlpha=(k==="first"?.14:(k==="daisy"?.11:.22))*peonyReveal;ctx.shadowColor=k==="daisy"?"rgba(255,206,92,.32)":(k==="first"?"rgba(236,145,190,.55)":"rgba(255,174,205,.72)");ctx.shadowBlur=k==="daisy"?12:glow;drawRows(q,f,t,k,wind);ctx.restore();ctx.save();ctx.globalAlpha=peonyReveal;ctx.shadowColor=k==="peony"?"rgba(255,174,205,.28)":"transparent";ctx.shadowBlur=k==="peony"?5:0;drawRows(q,f,t,k,wind);ctx.restore()}if(k==="daisy")drawDaisyBursts(t)}
 async function decompressDaisy(){
  const response=await fetch("assets/daisy-ascii.deflate.b64");if(!response.ok)throw Error("Papatya ASCII dosyası yüklenemedi");
@@ -337,7 +317,7 @@ async function decompressDaisy(){
  return await new Response(stream).text();
 }
 async function init(){try{const [a,b,c]=await Promise.all([fetch("assets/first-flower.txt").then(r=>{if(!r.ok)throw Error("İlk çiçek yüklenemedi");return r.text()}),fetch("assets/peony.txt").then(r=>{if(!r.ok)throw Error("Şakayık yüklenemedi");return r.text()}),decompressDaisy()]);first=build(rowsFrom(a),"first");peony=build(rowsFrom(b),"peony");daisy=build(rowsFrom(c),"daisy");choose(0);requestAnimationFrame(tick)}catch(e){loading.textContent="çiçekler yüklenemedi · sayfayı yenile";console.error(e)}}
-tabs.forEach((button,index)=>button.addEventListener("click",()=>choose(index)));replay.addEventListener("click",()=>choose(active));init();
+tabs.forEach((button,index)=>button.addEventListener("click",()=>choose(index,true)));replay.addEventListener("click",()=>choose(active,true));init().then(()=>startMusicScene(0,false));
 </script>
 </body>
 </html>
