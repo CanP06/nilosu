@@ -72,9 +72,9 @@ function daisyColor(rank,x,y){
   const l=Math.min(76,42+rank*2.55+(1-near.dist)*8);
   return "hsl("+(42+rank*.12)+" 91% "+l+"%)";
  }
- const l=Math.min(97,78+rank*1.22);
+ const l=Math.min(98,87+rank*.72);
  const warm=near.dist<1.48?1:0;
- return "hsl("+(warm?43:210)+" "+(warm?22:9)+"% "+l+"%)";
+ return "hsl("+(warm?43:42)+" "+(warm?22:13)+"% "+l+"%)";
 }
 function hslToRgb(h,s,l){
  const c=(1-Math.abs(2*l-1))*s,hp=((h%360)+360)%360/60,x=c*(1-Math.abs((hp%2)-1));
