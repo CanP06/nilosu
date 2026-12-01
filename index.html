@@ -55,10 +55,11 @@ function windAt(t){const angle=smoothNoise(t,7.8,23)*Math.PI+Math.sin(t*.17)*.22
 function resize(){vw=innerWidth;vh=innerHeight;dpr=Math.min(devicePixelRatio||1,2);canvas.width=Math.round(vw*dpr);canvas.height=Math.round(vh*dpr);canvas.style.width=vw+"px";canvas.style.height=vh+"px";ctx.setTransform(dpr,0,0,dpr,0,0)}
 addEventListener("resize",resize,{passive:true});resize();
 function rowsFrom(text){let rows=text.replace(/\r/g,"").replace(/\n$/,"").split("\n");while(rows.length&&!rows[0].trim())rows.shift();while(rows.length&&!rows[rows.length-1].trim())rows.pop();let min=Infinity,max=-1;for(const l of rows)for(let c=0;c<l.length;c++)if(l[c]!==" "){min=Math.min(min,c);max=Math.max(max,c)}return rows.map(l=>l.slice(min,max+1).padEnd(max-min+1," "))}
+// Coordinates are relative to the trimmed 353 x 193 artwork grid.
 const daisyCenters=[
- {x:166.5,y:55.7,rx:24,ry:10.5},{x:233.9,y:57,rx:16,ry:10.5},{x:266.3,y:78.3,rx:16,ry:11},
- {x:101.4,y:98.1,rx:20,ry:13},{x:142.5,y:117.4,rx:24,ry:13},{x:212,y:110.3,rx:26,ry:13},
- {x:284.4,y:109.6,rx:14,ry:11},{x:120.1,y:146.5,rx:20,ry:9.5},{x:198.8,y:151.5,rx:25,ry:13}
+ {x:138.5,y:48.7,rx:24,ry:10.5},{x:205.9,y:50,rx:16,ry:10.5},{x:238.3,y:71.3,rx:16,ry:11},
+ {x:73.4,y:91.1,rx:20,ry:13},{x:114.5,y:110.4,rx:24,ry:13},{x:184,y:103.3,rx:26,ry:13},
+ {x:256.4,y:102.6,rx:14,ry:11},{x:92.1,y:139.5,rx:20,ry:9.5},{x:170.8,y:144.5,rx:25,ry:13}
 ];
 function nearestDaisy(x,y){
  let best=Infinity,index=0;
