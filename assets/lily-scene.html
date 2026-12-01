@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#08070b">
+<title>Niloş · Zambak</title>
+<style>
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#000}
+#load{position:fixed;inset:0;display:grid;place-items:center;color:#d9c1ee;font:11px system-ui;letter-spacing:.2em;background:radial-gradient(ellipse at 50% 68%,rgba(91,38,132,.24),transparent 58%),#000}
+</style>
+</head>
+<body>
+<div id="load">NİLOŞ'UN BAHÇESİ AÇILIYOR</div>
+<script>
+(async()=>{
+  const response=await fetch("lily-bouquet-source.deflate.b64");
+  if(!response.ok) throw new Error("Zambak animasyonu yüklenemedi");
+  const b64=(await response.text()).trim();
+  const binary=atob(b64),bytes=Uint8Array.from(binary,c=>c.charCodeAt(0));
+  const stream=new Blob([bytes]).stream().pipeThrough(new DecompressionStream("deflate"));
+  const source=await new Response(stream).text();
+  const background='ctx.fillStyle = "#000"; ctx.fillRect(0, 0, W, H);';
+  const withNilos=`ctx.fillStyle = "#000"; ctx.fillRect(0, 0, W, H);
+  // Soft purple halo and a low-opacity Niloş signature remain behind the original ASCII bouquet.
+  const halo = ctx.createRadialGradient(W * 0.5, H * 0.70, 0, W * 0.5, H * 0.70, H * 0.58);
+  halo.addColorStop(0, "rgba(103, 49, 151, 0.24)");
+  halo.addColorStop(0.55, "rgba(65, 31, 105, 0.13)");
+  halo.addColorStop(1, "rgba(0, 0, 0, 0)");
+  ctx.fillStyle = halo; ctx.fillRect(0, 0, W, H);
+  ctx.save();
+  ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  ctx.font = "italic " + Math.round(H * 0.105) + "px Georgia, serif";
+  ctx.fillStyle = "rgba(185, 132, 231, 0.16)";
+  ctx.shadowColor = "rgba(150, 93, 214, 0.30)"; ctx.shadowBlur = H * 0.025;
+  ctx.fillText("nilos", W * 0.5, H * 0.79);
+  ctx.restore();`;
+  if(!source.includes(background)) throw new Error("Original bouquet render hook was not found");
+  let html=source.replace(background,withNilos);
+  const playHook="requestAnimationFrame(tick);";
+  if(!html.includes(playHook)) throw new Error("Original animation start hook was not found");
+  html=html.replace(playHook,playHook+"\nrequestAnimationFrame(()=>parent.postMessage('nilos-lily-ready','*'));");
+  document.open(); document.write(html); document.close();
+})().catch(error=>{
+  document.getElementById("load").textContent="Zambak animasyonu yüklenemedi";
+  console.error(error);
+});
+</script>
+</body>
+</html>
